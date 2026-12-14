@@ -1,0 +1,164 @@
+##### ЭТАП 1
+
+$ gcc -c vector_math.c -o vector_math.o
+[код возврата: 0]
+
+$ g++ -c main.cpp -o main.o
+[код возврата: 0]
+
+$ ar rcs libmath_static.a vector_math.o
+[код возврата: 0]
+
+$ ar tv libmath_static.a
+rw-r--r-- 0/0   1880 Jan  1 03:00 1970 vector_math.o
+[код возврата: 0]
+
+$ ar rcs libmath_static.a vector_math.o
+[код возврата: 0]
+
+$ ar tv libmath_static.a
+rw-r--r-- 0/0   1880 Jan  1 03:00 1970 vector_math.o
+[код возврата: 0]
+
+$ g++ main.o -L. -lmath_static -o app_static
+[код возврата: 0]
+
+$ ./app_static
+Library version: v2.4.1-release
+Dot product result: 32
+[код возврата: 0]
+
+$ nm main.o
+                 U _GLOBAL_OFFSET_TABLE_
+                 U _ZNSolsEPFRSoS_E
+                 U _ZNSolsEi
+                 U _ZSt21ios_base_library_initv
+                 U _ZSt4cout
+                 U _ZSt4endlIcSt11char_traitsIcEERSt13basic_ostreamIT_T0_ES6_
+                 U _ZStlsISt11char_traitsIcEERSt13basic_ostreamIcT_ES5_PKc
+                 U __stack_chk_fail
+                 U dot_product
+                 U get_lib_version
+0000000000000000 T main
+[код возврата: 0]
+
+##### ЭТАП 2
+
+$ gcc -c vector_math.c -o vector_math_nopic.o
+[код возврата: 0]
+
+$ gcc -shared -o libmath_broken.so vector_math_nopic.o
+[код возврата: 0]
+
+$ gcc -v 2>&1 | grep -o -e '--enable-default-pie'
+--enable-default-pie
+[код возврата: 0]
+
+$ gcc -c -fPIC vector_math.c -o vector_math_pic.o
+[код возврата: 0]
+
+$ gcc -shared -o libmath_dynamic.so vector_math_pic.o
+[код возврата: 0]
+
+$ g++ main.o -L. -lmath_dynamic -o app_dynamic
+[код возврата: 0]
+
+$ size app_static app_dynamic
+   text	   data	    bss	    dec	    hex	filename
+   2545	    656	    280	   3481	    d99	app_static
+   2514	    680	    280	   3474	    d92	app_dynamic
+[код возврата: 0]
+
+$ size libmath_dynamic.so
+   text	   data	    bss	    dec	    hex	filename
+   1172	    424	      8	   1604	    644	libmath_dynamic.so
+[код возврата: 0]
+
+$ nm -D app_dynamic | grep -E 'dot_product|get_lib_version'
+                 U dot_product
+                 U get_lib_version
+[код возврата: 0]
+
+$ nm -D libmath_dynamic.so | grep -E 'dot_product|get_lib_version'
+000000000000110a T dot_product
+00000000000010f9 T get_lib_version
+[код возврата: 0]
+
+$ LD_LIBRARY_PATH=. ldd app_dynamic
+	linux-vdso.so.1 (0x00007d6498481000)
+	libmath_dynamic.so => ./libmath_dynamic.so (0x00007d6498469000)
+	libstdc++.so.6 => /usr/lib/x86_64-linux-gnu/libstdc++.so.6 (0x00007d6498000000)
+	libc.so.6 => /usr/lib/x86_64-linux-gnu/libc.so.6 (0x00007d6497c00000)
+	libm.so.6 => /usr/lib/x86_64-linux-gnu/libm.so.6 (0x00007d649833e000)
+	/lib64/ld-linux-x86-64.so.2 (0x00007d6498484000)
+	libgcc_s.so.1 => /usr/lib/x86_64-linux-gnu/libgcc_s.so.1 (0x00007d6498310000)
+[код возврата: 0]
+
+$ LD_LIBRARY_PATH=. ./app_dynamic
+Library version: v2.4.1-release
+Dot product result: 32
+[код возврата: 0]
+
+##### ЭТАП 3
+
+$ g++ -L. -lmath_dynamic main.o -o app_wrong_order
+/usr/bin/x86_64-linux-gnu-ld.bfd: main.o: in function `main':
+main.cpp:(.text+0x63): undefined reference to `get_lib_version'
+/usr/bin/x86_64-linux-gnu-ld.bfd: main.cpp:(.text+0xb4): undefined reference to `dot_product'
+collect2: error: ld returned 1 exit status
+[код возврата: 1]
+
+$ g++ main.o -L. -lmath_dynamic -o app_correct
+[код возврата: 0]
+
+##### ЭТАП 4
+
+$ cp vector_math.h vector_math.h.orig
+[код возврата: 0]
+
+$ sed -i -e '4,6s|^|// |' -e '11,13s|^|// |' vector_math.h
+[код возврата: 0]
+
+$ cat vector_math.h
+#ifndef VECTOR_MATH_H
+#define VECTOR_MATH_H
+
+// #ifdef __cplusplus
+// extern "C" {
+// #endif
+
+extern const char* get_lib_version(void);
+int dot_product(const int* a, const int* b, int n);
+
+// #ifdef __cplusplus
+// }
+// #endif
+
+#endif
+[код возврата: 0]
+
+$ g++ -c main.cpp -o main.o
+[код возврата: 0]
+
+$ g++ main.o -L. -lmath_dynamic -o app_nomangle
+/usr/bin/x86_64-linux-gnu-ld.bfd: main.o: in function `main':
+main.cpp:(.text+0x63): undefined reference to `get_lib_version()'
+/usr/bin/x86_64-linux-gnu-ld.bfd: main.cpp:(.text+0xb4): undefined reference to `dot_product(int const*, int const*, int)'
+collect2: error: ld returned 1 exit status
+[код возврата: 1]
+
+$ nm main.o | grep dot
+                 U _Z11dot_productPKiS0_i
+[код возврата: 0]
+
+$ nm main.o | grep get_lib
+                 U _Z15get_lib_versionv
+[код возврата: 0]
+
+$ nm libmath_dynamic.so | grep dot
+000000000000110a T dot_product
+[код возврата: 0]
+
+$ nm libmath_dynamic.so | grep get_lib
+00000000000010f9 T get_lib_version
+[код возврата: 0]
