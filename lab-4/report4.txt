@@ -1,0 +1,166 @@
+##### ОКРУЖЕНИЕ
+
+$ uname -m
+aarch64
+[код возврата: 0]
+
+$ nproc
+4
+[код возврата: 0]
+
+$ lscpu | grep -E 'Model name|L1d|L2|L3|Thread|Core'
+Model name:                              -
+Thread(s) per core:                      1
+Core(s) per cluster:                     4
+[код возврата: 0]
+
+$ g++ --version | head -1
+g++ (Ubuntu 15.3.0-4ubuntu1) 15.3.0
+[код возврата: 0]
+
+##### ЗАДАЧА A, ЭТАП 1
+
+$ g++ -O2 -Wall pack.cpp -o pack
+pack.cpp: In function ‘int main()’:
+pack.cpp:32:14: warning: taking address of packed member of ‘MixedPacked’ may result in an unaligned pointer value [-Waddress-of-packed-member]
+   32 |     int* p = &m.b;
+      |              ^~~~
+[код возврата: 0]
+
+$ ./pack
+sizeof(Mixed)       = 32, alignof = 8
+sizeof(MixedPacked) = 16, alignof = 1
+сумма размеров полей = 16
+смещения Mixed:       a=0 b=4 c=8 d=16 e=24
+смещения MixedPacked: a=0 b=1 c=5 d=6 e=14
+адрес поля b = 0xfffff1ff4cb9, адрес % 4 = 1
+значение через указатель: 2
+[код возврата: 0]
+
+$ g++ -O0 -g -fsanitize=alignment pack.cpp -o pack_san
+pack.cpp: In function ‘int main()’:
+pack.cpp:32:14: warning: taking address of packed member of ‘MixedPacked’ may result in an unaligned pointer value [-Waddress-of-packed-member]
+   32 |     int* p = &m.b;
+      |              ^~~~
+[код возврата: 0]
+
+$ ./pack_san
+pack.cpp:34:11: runtime error: load of misaligned address 0xffffcf0aba49 for type 'int', which requires 4 byte alignment
+0xffffcf0aba49: note: pointer points here
+ ff 00 00  01 02 00 00 00 03 00 00  00 00 00 00 10 40 05 00  00 b9 d1 ff 76 52 d1 50  80 bb 0a cf ff
+              ^ 
+sizeof(Mixed)       = 32, alignof = 8
+sizeof(MixedPacked) = 16, alignof = 1
+сумма размеров полей = 16
+смещения Mixed:       a=0 b=4 c=8 d=16 e=24
+смещения MixedPacked: a=0 b=1 c=5 d=6 e=14
+адрес поля b = 0xffffcf0aba49, адрес % 4 = 1
+значение через указатель: 2
+[код возврата: 0]
+
+##### ЗАДАЧА A, ЭТАП 2
+
+$ g++ -O3 -fopt-info-vec-optimized aos_soa.cpp -o aos_soa
+aos_soa.cpp:33:26: optimized: loop vectorized using 16 byte vectors
+aos_soa.cpp:33:26: optimized: loop vectorized using 8 byte vectors
+aos_soa.cpp:24:16: optimized: basic block part vectorized using 8 byte vectors
+aos_soa.cpp:69:17: optimized: basic block part vectorized using 16 byte vectors
+aos_soa.cpp:73:16: optimized: basic block part vectorized using 8 byte vectors
+[код возврата: 0]
+
+$ ./aos_soa
+sizeof(Particle) = 28, частиц: 10000000
+AoS: 0.0125 0.0125 0.0183 0.0152 0.0186  | минимум 0.0125 с, медиана 0.0152 с (время одного шага)
+SoA: 0.0134 0.0102 0.0092 0.0098 0.0105  | минимум 0.0092 с, медиана 0.0102 с (время одного шага)
+ускорение SoA относительно AoS: по минимуму 1.36, по медиане 1.49
+контрольная сумма: 0.500000
+[код возврата: 0]
+
+$ ./aos_soa
+sizeof(Particle) = 28, частиц: 10000000
+AoS: 0.0156 0.0143 0.0170 0.0345 0.0181  | минимум 0.0143 с, медиана 0.0170 с (время одного шага)
+SoA: 0.0145 0.0084 0.0087 0.0096 0.0135  | минимум 0.0084 с, медиана 0.0096 с (время одного шага)
+ускорение SoA относительно AoS: по минимуму 1.70, по медиане 1.77
+контрольная сумма: 0.500000
+[код возврата: 0]
+
+##### ЗАДАЧА B, ЭТАП 1
+
+$ getconf LEVEL1_DCACHE_LINESIZE
+64
+[код возврата: 0]
+
+$ cat /sys/devices/system/cpu/cpu0/cache/index0/coherency_line_size
+cat: /sys/devices/system/cpu/cpu0/cache/index0/coherency_line_size: No such file or directory
+[код возврата: 1]
+
+$ g++ -O2 -pthread -DCL=64 fs.cpp -o fs64
+[код возврата: 0]
+
+$ g++ -O2 -pthread -DCL=128 fs.cpp -o fs128
+[код возврата: 0]
+
+$ taskset -c 0,1 ./fs64 both 2 100000000 5
+размер кэш-линии в программе: 64, sizeof(AdjacentCounters) = 128, sizeof(PaddedCounter) = 64
+потоков: 2, увеличений на поток: 100000000, прогонов: 5
+вариант A, прогон 1:
+  поток 0: ядро в начале 0, в конце 0
+  поток 1: ядро в начале 1, в конце 1
+вариант B, прогон 1:
+  поток 1: ядро в начале 0, в конце 0
+  поток 0: ядро в начале 1, в конце 1
+вариант A (рядом): 2.140 2.168 2.076 2.029 2.017  | минимум 2.017 с, медиана 2.076 с
+вариант B (с отступом): 0.355 0.346 0.348 0.344 0.345  | минимум 0.344 с, медиана 0.346 с
+ускорение B относительно A: по минимуму 5.87, по медиане 6.00
+[код возврата: 0]
+
+$ taskset -c 0,1 ./fs128 both 2 100000000 5
+размер кэш-линии в программе: 128, sizeof(AdjacentCounters) = 128, sizeof(PaddedCounter) = 128
+потоков: 2, увеличений на поток: 100000000, прогонов: 5
+вариант A, прогон 1:
+  поток 1: ядро в начале 0, в конце 0
+  поток 0: ядро в начале 1, в конце 1
+вариант B, прогон 1:
+  поток 1: ядро в начале 0, в конце 0
+  поток 0: ядро в начале 1, в конце 1
+вариант A (рядом): 1.754 1.808 1.876 1.892 1.833  | минимум 1.754 с, медиана 1.833 с
+вариант B (с отступом): 0.345 0.347 0.345 0.370 0.346  | минимум 0.345 с, медиана 0.346 с
+ускорение B относительно A: по минимуму 5.09, по медиане 5.30
+[код возврата: 0]
+
+$ [ $(nproc) -ge 4 ] && taskset -c 0-3 ./fs64 both 4 100000000 3 || echo 'меньше 4 ядер, пропущено'
+размер кэш-линии в программе: 64, sizeof(AdjacentCounters) = 128, sizeof(PaddedCounter) = 64
+потоков: 4, увеличений на поток: 100000000, прогонов: 3
+вариант A, прогон 1:
+  поток 3: ядро в начале 1, в конце 1
+  поток 1: ядро в начале 3, в конце 3
+  поток 0: ядро в начале 2, в конце 2
+  поток 2: ядро в начале 0, в конце 0
+вариант B, прогон 1:
+  поток 2: ядро в начале 0, в конце 0
+  поток 3: ядро в начале 1, в конце 1
+  поток 1: ядро в начале 3, в конце 3
+  поток 0: ядро в начале 2, в конце 2
+вариант A (рядом): 5.826 5.790 5.902  | минимум 5.790 с, медиана 5.826 с
+вариант B (с отступом): 0.361 0.374 0.385  | минимум 0.361 с, медиана 0.374 с
+ускорение B относительно A: по минимуму 16.05, по медиане 15.56
+[код возврата: 0]
+
+##### ЗАДАЧА B, ЭТАП 2
+
+$ which perf; perf --version
+/usr/bin/perf
+perf version 7.3.5
+[код возврата: 0]
+
+$ sudo sysctl -w kernel.perf_event_paranoid=-1
+kernel.perf_event_paranoid = -1
+[код возврата: 0]
+
+$ perf c2c record -o c2c.data -- taskset -c 0,1 ./fs64 A 2 100000000 1
+failed: no PMU supports the memory events
+[код возврата: 255]
+
+$ perf c2c report -i c2c.data --stdio | head -150
+failed to open c2c.data: No such file or directory
+[код возврата: 0]
