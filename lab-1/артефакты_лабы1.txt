@@ -1,0 +1,213 @@
+##### ОКРУЖЕНИЕ
+
+$ uname -m
+x86_64
+[код возврата: 0]
+
+$ g++ --version | head -1
+g++ (Ubuntu 15.3.0-4ubuntu1) 15.3.0
+[код возврата: 0]
+
+##### ЗАДАЧА A. ЭТАП 1
+
+$ g++ -E simple.cpp -o simple.i
+[код возврата: 0]
+
+$ wc -l simple.cpp simple.i
+   23 simple.cpp
+ 1114 simple.i
+ 1137 total
+[код возврата: 0]
+
+$ grep -n 'int main' simple.i
+1109:int main() {
+[код возврата: 0]
+
+$ grep -n -B8 'int main' simple.i
+1101-int sum_of_squares(int a, int b) {
+1102-    return square(a) + square(b);
+1103-}
+1104-
+1105-void bump_counter() {
+1106-    global_counter++;
+1107-}
+1108-
+1109:int main() {
+[код возврата: 0]
+
+$ grep -n 'Result' simple.i
+1112:    printf("Result: %d, Counter: %d, Magic: %d\n", result, global_counter, MAGIC);
+[код возврата: 0]
+
+$ sed -n '1,12p' simple.i
+# 0 "simple.cpp"
+# 0 "<built-in>"
+# 0 "<command-line>"
+# 1 "/usr/include/stdc-predef.h" 1 3 4
+# 0 "<command-line>" 2
+# 1 "simple.cpp"
+# 1 "/usr/include/c++/15/cstdio" 1 3
+# 46 "/usr/include/c++/15/cstdio" 3
+# 1 "/usr/include/x86_64-linux-gnu/c++/15/bits/c++config.h" 1 3
+# 37 "/usr/include/x86_64-linux-gnu/c++/15/bits/c++config.h" 3
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wvariadic-macros"
+[код возврата: 0]
+
+$ grep -c '^# ' simple.i
+139
+[код возврата: 0]
+
+$ grep -n 'printf' simple.i | head -3
+622:extern int fprintf (FILE *__restrict __stream,
+628:extern int printf (const char *__restrict __format, ...);
+630:extern int sprintf (char *__restrict __s,
+[код возврата: 0]
+
+##### ЗАДАЧА A. ЭТАП 2
+
+$ g++ -S -masm=intel -O0 simple.cpp -o simple_O0.s
+[код возврата: 0]
+
+$ g++ -S -masm=intel -O2 simple.cpp -o simple_O2.s
+[код возврата: 0]
+
+$ wc -c simple_O0.s simple_O2.s
+2475 simple_O0.s
+1684 simple_O2.s
+4159 total
+[код возврата: 0]
+
+$ wc -l simple_O0.s simple_O2.s
+ 143 simple_O0.s
+  97 simple_O2.s
+ 240 total
+[код возврата: 0]
+
+$ sed -n '/^_Z6squarei:/,/ret/p' simple_O0.s
+_Z6squarei:
+.LFB2:
+	.cfi_startproc
+	endbr64
+	push	rbp
+	.cfi_def_cfa_offset 16
+	.cfi_offset 6, -16
+	mov	rbp, rsp
+	.cfi_def_cfa_register 6
+	mov	DWORD PTR -4[rbp], edi
+	mov	eax, DWORD PTR -4[rbp]
+	imul	eax, eax
+	pop	rbp
+	.cfi_def_cfa 7, 8
+	ret
+[код возврата: 0]
+
+$ sed -n '/^main:/,/call.*bump_counter/p' simple_O0.s
+main:
+.LFB5:
+	.cfi_startproc
+	endbr64
+	push	rbp
+	.cfi_def_cfa_offset 16
+	.cfi_offset 6, -16
+	mov	rbp, rsp
+	.cfi_def_cfa_register 6
+	sub	rsp, 16
+	mov	esi, 4
+	mov	edi, 3
+	call	_Z14sum_of_squaresii
+	mov	DWORD PTR -4[rbp], eax
+	call	_Z12bump_counterv
+[код возврата: 0]
+
+$ grep -n 'square' simple_O2.s
+5:	.globl	_Z6squarei
+6:	.type	_Z6squarei, @function
+7:_Z6squarei:
+16:	.size	_Z6squarei, .-_Z6squarei
+18:	.globl	_Z14sum_of_squaresii
+19:	.type	_Z14sum_of_squaresii, @function
+20:_Z14sum_of_squaresii:
+30:	.size	_Z14sum_of_squaresii, .-_Z14sum_of_squaresii
+[код возврата: 0]
+
+$ sed -n '/^main:/,/ret/p' simple_O2.s
+main:
+.LFB36:
+	.cfi_startproc
+	endbr64
+	sub	rsp, 8
+	.cfi_def_cfa_offset 16
+	mov	eax, DWORD PTR global_counter[rip]
+	mov	r8d, 42
+	mov	edx, 25
+	lea	rsi, .LC0[rip]
+	mov	edi, 2
+	lea	ecx, 1[rax]
+	xor	eax, eax
+	mov	DWORD PTR global_counter[rip], ecx
+	call	__printf_chk@PLT
+	xor	eax, eax
+	add	rsp, 8
+	.cfi_def_cfa_offset 8
+	ret
+[код возврата: 0]
+
+##### ЗАДАЧА A. ЭТАП 3
+
+$ g++ -c simple.cpp -o simple.o
+[код возврата: 0]
+
+$ nm simple.o
+0000000000000044 T _Z12bump_counterv
+0000000000000013 T _Z14sum_of_squaresii
+0000000000000000 T _Z6squarei
+0000000000000000 r _ZL5MAGIC
+0000000000000000 B global_counter
+000000000000005e T main
+                 U printf
+[код возврата: 0]
+
+$ size simple.o
+   text	   data	    bss	    dec	    hex	filename
+    397	      0	      4	    401	    191	simple.o
+[код возврата: 0]
+
+$ size -A simple.o
+simple.o  :
+section              size   addr
+.text                 169      0
+.data                   0      0
+.bss                    4      0
+.rodata                44      0
+.comment               38      0
+.note.GNU-stack         0      0
+.note.gnu.property     32      0
+.eh_frame             152      0
+Total                 439
+
+
+[код возврата: 0]
+
+##### ЗАДАЧА A. ЭТАП 4
+
+$ g++ simple.cpp -o simple
+[код возврата: 0]
+
+$ ./simple
+Result: 25, Counter: 1, Magic: 42
+[код возврата: 0]
+
+##### ЗАДАЧА B
+
+$ rm -f legacy
+[код возврата: 0]
+
+$ gcc -w -std=gnu99 -Wno-error=implicit-int legacy.c -o legacy
+[код возврата: 0]
+
+$ echo 'flag{i_considered_giving_only_the_binary_24412707}' | ./legacy
+[код возврата: 0]
+
+$ echo 'flag{wrong}' | ./legacy
+[код возврата: 1]
