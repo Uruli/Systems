@@ -1,0 +1,152 @@
+$ uname -m
+x86_64
+[код возврата: 0]
+
+$ file sus
+sus: ELF 64-bit LSB executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, BuildID[sha1]=13bb296b4c5377f764ebbb9fde15b813fb25e51c, for GNU/Linux 3.2.0, not stripped
+[код возврата: 0]
+
+$ readelf -h sus
+ELF Header:
+  Magic:   7f 45 4c 46 02 01 01 00 00 00 00 00 00 00 00 00 
+  Class:                             ELF64
+  Data:                              2's complement, little endian
+  Version:                           1 (current)
+  OS/ABI:                            UNIX - System V
+  ABI Version:                       0
+  Type:                              EXEC (Executable file)
+  Machine:                           Advanced Micro Devices X86-64
+  Version:                           0x1
+  Entry point address:               0x400390
+  Start of program headers:          64 (bytes into file)
+  Start of section headers:          10584 (bytes into file)
+  Flags:                             0x0
+  Size of this header:               64 (bytes)
+  Size of program headers:           56 (bytes)
+  Number of program headers:         13
+  Size of section headers:           64 (bytes)
+  Number of section headers:         32
+  Section header string table index: 31
+[код возврата: 0]
+
+$ readelf -d sus
+Dynamic section at offset 0x1e08 contains 24 entries:
+  Tag        Type                         Name/Value
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+ 0x000000000000000c (INIT)               0x40033c
+ 0x000000000000000d (FINI)               0x4004dc
+
+ 0x0000000000000019 (INIT_ARRAY)         0x402df8
+ 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)
+ 0x000000000000001a (FINI_ARRAY)         0x402e00
+ 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)
+ 0x000000006ffffef5 (GNU_HASH)           0x401020
+ 0x0000000000000005 (STRTAB)             0x4010b8
+ 0x0000000000000006 (SYMTAB)             0x401040
+ 0x000000000000000a (STRSZ)              98 (bytes)
+ 0x000000000000000b (SYMENT)             24 (bytes)
+ 0x0000000000000015 (DEBUG)              0x0
+ 0x0000000000000003 (PLTGOT)             0x402fe8
+ 0x0000000000000002 (PLTRELSZ)           48 (bytes)
+ 0x0000000000000014 (PLTREL)             RELA
+ 0x0000000000000017 (JMPREL)             0x401198
+ 0x0000000000000007 (RELA)               0x401168
+ 0x0000000000000008 (RELASZ)             48 (bytes)
+ 0x0000000000000009 (RELAENT)            24 (bytes)
+ 0x000000006ffffffe (VERNEED)            0x401128
+ 0x000000006fffffff (VERNEEDNUM)         1
+ 0x000000006ffffff0 (VERSYM)             0x40111a
+ 0x0000000000000000 (NULL)               0x0
+[код возврата: 0]
+
+$ strings -n 4 sus | head -30
+)kLSw
+PTE1
+/lib64/ld-linux-x86-64.so.2
+puts
+__isoc23_scanf
+__libc_start_main
+libc.so.6
+GLIBC_2.38
+GLIBC_2.2.5
+GLIBC_2.34
+__gmon_start__
+Welcome to your first test!
+Please input the password:
+WARNING: Please input password twice
+Well done, you are a master hacker!
+Wrong password, try agian!
+;*3$"
+GCC: (GNU) 16.1.1 20260515 (Red Hat 16.1.1-2)
+GCC: (GNU) 16.2.1 20260819 (Red Hat 16.2.1-2)
+AV:4p1314
+RV:running gcc 16.1.1 20260515
+BV:annobin gcc 16.1.1 20260515
+GW:0x7d60562 ../sysdeps/x86/abi-note.c
+SP:3
+SC:1
+CF:8 ../sysdeps/x86/abi-note.c
+FL:0 ../sysdeps/x86/abi-note.c
+GA:1
+PI:4
+SE:0
+[код возврата: 0]
+
+$ objdump -d -M intel --no-show-raw-insn sus | awk '/<main>:/,/^$/'
+0000000000400476 <main>:
+  400476:	push   rbp
+  400477:	mov    rbp,rsp
+  40047a:	sub    rsp,0x10
+  40047e:	mov    edi,0x4011d8
+  400483:	call   400370 <puts@plt>
+  400488:	mov    edi,0x4011f4
+  40048d:	call   400370 <puts@plt>
+  400492:	mov    edi,0x401210
+  400497:	call   400370 <puts@plt>
+  40049c:	lea    rax,[rbp-0x4]
+  4004a0:	mov    rsi,rax
+  4004a3:	mov    edi,0x401235
+  4004a8:	mov    eax,0x0
+  4004ad:	call   400380 <__isoc23_scanf@plt>
+  4004b2:	mov    eax,DWORD PTR [rbp-0x4]
+  4004b5:	cmp    eax,0x72abb3c9
+  4004ba:	jne    4004c8 <main+0x52>
+  4004bc:	mov    edi,0x401240
+  4004c1:	call   400370 <puts@plt>
+  4004c6:	jmp    4004d2 <main+0x5c>
+  4004c8:	mov    edi,0x401264
+  4004cd:	call   400370 <puts@plt>
+  4004d2:	mov    eax,0x0
+  4004d7:	leave
+  4004d8:	ret
+[код возврата: 0]
+
+$ objdump -s -j .rodata sus
+
+sus:     file format elf64-x86-64
+
+Contents of section .rodata:
+ 4011c8 01000200 00000000 00000000 00000000  ................
+ 4011d8 57656c63 6f6d6520 746f2079 6f757220  Welcome to your 
+ 4011e8 66697273 74207465 73742100 506c6561  first test!.Plea
+ 4011f8 73652069 6e707574 20746865 20706173  se input the pas
+ 401208 73776f72 643a0000 5741524e 494e473a  sword:..WARNING:
+ 401218 20506c65 61736520 696e7075 74207061   Please input pa
+ 401228 7373776f 72642074 77696365 0025640a  ssword twice.%d.
+ 401238 00000000 00000000 57656c6c 20646f6e  ........Well don
+ 401248 652c2079 6f752061 72652061 206d6173  e, you are a mas
+ 401258 74657220 6861636b 65722100 57726f6e  ter hacker!.Wron
+ 401268 67207061 7373776f 72642c20 74727920  g password, try 
+ 401278 61676961 6e2100                      agian!.         
+[код возврата: 0]
+
+$ printf '%d\n' 0x72abb3c9
+1923855305
+[код возврата: 0]
+
+$ printf '1923855305x' | ./sus
+Welcome to your first test!
+Please input the password:
+WARNING: Please input password twice
+Well done, you are a master hacker!
+[код возврата: 0]
